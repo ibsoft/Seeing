@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ibsoft.seeing.SiteTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-29T10:58:37.057Z" hostname="unx001" time="0.116">
+  <properties/>
+  <testcase name="rejectsInvalidCoordinates" classname="org.ibsoft.seeing.SiteTest" time="0.062"/>
+  <testcase name="refusesUnexpectedOriginsAndAutomaticLocation" classname="org.ibsoft.seeing.SiteTest" time="0.005"/>
+  <testcase name="preservesProviderUrl" classname="org.ibsoft.seeing.SiteTest" time="0.027"/>
+  <testcase name="coordinatesRespectHemisphereAndLocale" classname="org.ibsoft.seeing.SiteTest" time="0.014"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

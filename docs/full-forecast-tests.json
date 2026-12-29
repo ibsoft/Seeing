@@ -1,0 +1,9 @@
+{
+  "full_forecast_is_default": true,
+  "seeing_indices_present": true,
+  "jet_stream_present": true,
+  "original_explanations_present": true,
+  "compact_summary_navigation": true,
+  "actual_more_link_stays_in_app": true,
+  "android_back_returns_to_summary": true
+}

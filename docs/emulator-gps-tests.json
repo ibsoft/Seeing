@@ -1,0 +1,6 @@
+{
+  "permission_denial_keeps_manual_locations": true,
+  "gps_fix_opens_edit_dialog": true,
+  "gps_site_saved": true,
+  "note": "GPS returned the emulator provider default (Mountain View), not the attempted console override. No physical-phone location used."
+}

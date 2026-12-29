@@ -1,0 +1,6 @@
+{
+  "night_mode_toggle": true,
+  "offline_forecast_notice": true,
+  "saved_sites_available_offline": true,
+  "live_widget_verification": "Passed separately through WebView DOM; the earlier UI-accessibility probe ran before the page finished loading."
+}

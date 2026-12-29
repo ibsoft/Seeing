@@ -1,0 +1,9 @@
+{
+  "offline_start_notice": true,
+  "no_browser_error": true,
+  "offline_retry_stays_native": true,
+  "retry_recovers": false,
+  "connection_loss_notice": true,
+  "retry_recovers_after_connection_settles": true,
+  "note": "Initial retry after six seconds did not recover. A subsequent retry after the network settled loaded the forecast, visually verified."
+}

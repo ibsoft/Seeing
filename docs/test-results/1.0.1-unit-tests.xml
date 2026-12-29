@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="org.ibsoft.seeing.SiteTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-29T11:13:29.442Z" hostname="unx001" time="0.058">
+  <properties/>
+  <testcase name="fullForecastLinksStayInsideOnlyOnProviderSeeingPages" classname="org.ibsoft.seeing.SiteTest" time="0.021"/>
+  <testcase name="rejectsInvalidCoordinates" classname="org.ibsoft.seeing.SiteTest" time="0.012"/>
+  <testcase name="refusesUnexpectedOriginsAndAutomaticLocation" classname="org.ibsoft.seeing.SiteTest" time="0.001"/>
+  <testcase name="preservesProviderUrl" classname="org.ibsoft.seeing.SiteTest" time="0.011"/>
+  <testcase name="coordinatesRespectHemisphereAndLocale" classname="org.ibsoft.seeing.SiteTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

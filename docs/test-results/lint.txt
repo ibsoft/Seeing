@@ -1,0 +1,118 @@
+/home/ioannisb/Documents/Codex/2026-12-28/we-x20/outputs/Seeing/app/src/main/AndroidManifest.xml:7: Warning: Attribute localeConfig is only used in API level 33 and higher (current min is 26) [UnusedAttribute]
+ <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:label="Seeing" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:theme="@style/AppTheme" android:supportsRtl="true" android:localeConfig="@xml/locales_config">
+                                                                                                                                                                                                                                                                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UnusedAttribute":
+   This check finds attributes set in XML files that were introduced in a
+   version newer than the oldest version targeted by your application (with
+   the minSdkVersion attribute).
+
+   This is not an error; the application will simply ignore the attribute.
+   However, if the attribute is important to the appearance or functionality
+   of your application, you should consider finding an alternative way to
+   achieve the same result with only available attributes, and then you can
+   optionally create a copy of the layout in a layout-vNN folder which will be
+   used on API NN or higher where you can take advantage of the newer
+   attribute.
+
+   Note: This check does not only apply to attributes. For example, some tags
+   can be unused too, such as the new <tag> element in layouts introduced in
+   API 21.
+
+/home/ioannisb/Documents/Codex/2026-12-28/we-x20/outputs/Seeing/app/src/main/res/mipmap-anydpi-v26: Warning: This folder configuration (v26) is unnecessary; minSdkVersion is 26. Merge all the resources in this folder into mipmap-anydpi. [ObsoleteSdkInt]
+
+   Explanation for issues of type "ObsoleteSdkInt":
+   This check flags version checks that are not necessary, because the
+   minSdkVersion (or surrounding known API level) is already at least as high
+   as the version checked for.
+
+   Similarly, it also looks for resources in -vNN folders, such as values-v14
+   where the version qualifier is less than or equal to the minSdkVersion,
+   where the contents should be merged into the best folder.
+
+/home/ioannisb/Documents/Codex/2026-12-28/we-x20/outputs/Seeing/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml:1: Warning: The application adaptive icon is missing a monochrome tag [MonochromeLauncherIcon]
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/navy"/><foreground android:drawable="@drawable/seeing_mark"/></adaptive-icon>
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "MonochromeLauncherIcon":
+   The system may use the coloring of the user's chosen wallpaper and theme to
+   tint app icons. Providing a <monochrome> layer (which will be used for
+   tinting) for every adaptive icon is strongly recommended, otherwise Android
+   16 QPR 2 and above will simply tint the color version of the icon, which
+   may look unusual. Devices running earlier Android versions will (with no
+   monochrome layer) show the untinted color icon for your app, which will
+   look inconsistent.
+
+/home/ioannisb/Documents/Codex/2026-12-28/we-x20/outputs/Seeing/app/src/main/java/org/ibsoft/seeing/MainActivity.kt:47: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+ fun open(url:String){runCatching{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}.onFailure{toast(if(language()=="el")"Δεν υπάρχει διαθέσιμος περιηγητής." else "No browser available.")}}
+                                                                          ~~~~~~~~~~~~~~
+/home/ioannisb/Documents/Codex/2026-12-28/we-x20/outputs/Seeing/app/src/main/java/org/ibsoft/seeing/MainActivity.kt:92: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+    TextButton(onClick={red=!red;store.preferences.edit().putBoolean("red",red).apply()}){Text(if(red)t("Day mode","Ημέρα") else t("Night mode","Νύχτα"))}
+                                 ~~~~~~~~~~~~~~~~~~~~~~~~
+/home/ioannisb/Documents/Codex/2026-12-28/we-x20/outputs/Seeing/app/src/main/java/org/ibsoft/seeing/MainActivity.kt:145: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+     Panel{Text(t("Language","Γλώσσα"),style=MaterialTheme.typography.titleLarge);Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("en" to "English","el" to "Ελληνικά").forEach{(value,label)->FilterChip(selected=lang==value,onClick={lang=value;store.preferences.edit().putString("language",value).apply()},label={Text(label)})}}}
+                                                                                                                                                                                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~
+/home/ioannisb/Documents/Codex/2026-12-28/we-x20/outputs/Seeing/app/src/main/java/org/ibsoft/seeing/MainActivity.kt:146: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+     Panel{Row(verticalAlignment=Alignment.CenterVertically){Text(t("Night vision","Νυχτερινή όραση"),Modifier.weight(1f));Switch(red,{red=it;store.preferences.edit().putBoolean("red",it).apply()})};Text(t("The red filter also dims the connected widget. Forecast colours will change in night mode.","Το κόκκινο φίλτρο μειώνει και τη φωτεινότητα του widget. Τα χρώματα της πρόγνωσης αλλάζουν στη νυχτερινή λειτουργία."),style=MaterialTheme.typography.bodySmall)}
+                                                                                                                                              ~~~~~~~~~~~~~~~~~~~~~~~~
+/home/ioannisb/Documents/Codex/2026-12-28/we-x20/outputs/Seeing/app/src/main/java/org/ibsoft/seeing/SiteStore.kt:18: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+  preferences.edit().putString("sites",a.toString()).putString("selected",selected).apply()
+  ~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseKtx":
+   The Android KTX libraries decorates the Android platform SDK as well as
+   various libraries with more convenient extension functions available from
+   Kotlin, allowing you to use default parameters, named parameters, and
+   more.
+
+   Available options:
+
+   **remove-defaults** (default is true):
+   Whether to skip arguments that match the defaults provided by the extension.
+
+   Extensions often provide default values for some of the parameters. For example:
+   ```kotlin
+   fun Path.readLines(charset: Charset = Charsets.UTF_8): List<String> { return Files.readAllLines(this, charset) }
+   ```
+   This lint check will by default automatically omit parameters that match the default, so if your code was calling
+
+   ```kotlin
+   Files.readAllLines(file, Charset.UTF_8)
+   ```
+   lint would replace this with
+   ```kotlin
+   file.readLines()
+   ```
+   rather than
+
+   ```kotlin
+   file.readLines(Charset.UTF_8
+   ```
+   You can turn this behavior off using this option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="remove-defaults" value="true" />
+       </issue>
+   </lint>
+   ```
+
+   **require-present** (default is true):
+   Whether to only offer extensions already available.
+
+   This option lets you only have lint suggest extension replacements if those extensions are already available on the class path (in other words, you're already depending on the library containing the extension method.)
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="require-present" value="true" />
+       </issue>
+   </lint>
+   ```
+
+0 errors, 8 warnings
