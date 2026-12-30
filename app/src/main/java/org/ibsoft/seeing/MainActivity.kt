@@ -1,5 +1,7 @@
 package org.ibsoft.seeing
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.*
@@ -34,6 +36,36 @@ import kotlinx.coroutines.*
 import java.util.Locale
 
 class MainActivity:ComponentActivity() {
+ internal var observingPopup by mutableStateOf<Pair<String,String>?>(null)
+ private var alertsPermissionDone:((Boolean)->Unit)?=null
+ private val alertsPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+  SeeingAlerts.setEnabled(this,granted);alertsPermissionDone?.invoke(granted);alertsPermissionDone=null
+  if(!granted)toast(if(language()=="el")"Επιτρέψτε τις ειδοποιήσεις στις ρυθμίσεις Android." else "Allow notifications in Android settings.")
+ }
+ fun enableSeeingAlerts(value:Boolean,done:(Boolean)->Unit){
+  if(value&&Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){alertsPermissionDone=done;alertsPermission.launch(Manifest.permission.POST_NOTIFICATIONS)}
+  else{SeeingAlerts.setEnabled(this,value);done(value)}
+ }
+ private var exportBytes:ByteArray?=null
+ private val saveTable=registerForActivityResult(ActivityResultContracts.CreateDocument("image/png")){uri->
+  val bytes=exportBytes;exportBytes=null
+  if(uri!=null&&bytes!=null)lifecycleScope.launch{
+   val saved=withContext(Dispatchers.IO){runCatching{contentResolver.openOutputStream(uri)?.use{it.write(bytes)}?:error("No output stream")}.isSuccess}
+   toast(if(saved){if(language()=="el")"Ο πίνακας αποθηκεύτηκε ως εικόνα." else "Table saved as an image."}else{if(language()=="el")"Δεν ήταν δυνατή η αποθήκευση της εικόνας." else "Could not save the image."})
+  }
+ }
+ fun exportTable(raw:String?){
+  runCatching{
+   require(raw!=null&&raw.length<16000000)
+   val json=org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String)
+   require(!json.has("error"))
+   val bytes=android.util.Base64.decode(json.getString("png"),android.util.Base64.DEFAULT)
+   require(bytes.size>8&&bytes.take(8)==listOf(137,80,78,71,13,10,26,10).map{it.toByte()})
+   exportBytes=bytes
+   saveTable.launch("Seeing-forecast-${java.time.LocalDate.now()}.png")
+  }.onFailure{exportBytes=null;toast(if(language()=="el")"Ο πίνακας δεν είναι έτοιμος για εξαγωγή. Περιμένετε τη φόρτωση και δοκιμάστε ξανά." else "The table is not ready to export. Wait for it to load and try again.")}
+ }
+
  private var gpsListener:LocationListener?=null
  private var gpsDone:((Location?)->Unit)?=null
  private val handler=Handler(Looper.getMainLooper())
@@ -62,7 +94,7 @@ class MainActivity:ComponentActivity() {
  }
  private fun finishGps(location:Location?){handler.removeCallbacks(expire);gpsListener?.let{getSystemService(LocationManager::class.java).removeUpdates(it)};gpsListener=null;val f=gpsDone;gpsDone=null;f?.invoke(location)}
  override fun onStop(){super.onStop();if(gpsListener!=null)finishGps(null)}
- override fun onCreate(savedInstanceState:Bundle?){installSplashScreen();super.onCreate(savedInstanceState);enableEdgeToEdge(statusBarStyle=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),navigationBarStyle=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT));setContent{SeeingApp(this)}}
+ override fun onCreate(savedInstanceState:Bundle?){installSplashScreen();super.onCreate(savedInstanceState);org.ibsoft.updates.StoreUpdates.start(this);enableEdgeToEdge(statusBarStyle=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),navigationBarStyle=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT));setContent{SeeingApp(this)}}
 }
 
 private val Night=darkColorScheme(primary=Color(0xFFFFD27A),secondary=Color(0xFF5AA9FF),background=Color(0xFF0B1020),surface=Color(0xFF121A31),surfaceVariant=Color(0xFF18223F),onSurface=Color(0xFFE6EBF7),onBackground=Color(0xFFE6EBF7),onSurfaceVariant=Color(0xFF9AA7C7),outline=Color(0xFF26335A),outlineVariant=Color(0xFF26335A))
@@ -84,8 +116,9 @@ private val Red=darkColorScheme(primary=Color(0xFFFF8175),secondary=Color(0xFFDD
  var connect by remember{mutableStateOf<Site?>(null)}
  var deleting by remember{mutableStateOf<Site?>(null)}
  var refreshing by remember{mutableIntStateOf(0)}
+ var observingAlerts by remember{mutableStateOf(SeeingAlerts.enabled(host))}
  var gpsBusy by remember{mutableStateOf(false)}
- fun persist(updated:List<Site>,id:String){sites=updated;selected=id;store.write(updated,id)}
+ fun persist(updated:List<Site>,id:String){SeeingAlerts.clear(host);sites=updated;selected=id;store.write(updated,id)}
  MaterialTheme(colorScheme=if(red)Red else Night,typography=SeeingTypography,shapes=Shapes(medium=RoundedCornerShape(18.dp),large=RoundedCornerShape(24.dp))){
   if(showSplash){SeeingSplash(lang,red){showSplash=false};return@MaterialTheme}
   Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()){
@@ -96,14 +129,13 @@ private val Red=darkColorScheme(primary=Color(0xFFFF8175),secondary=Color(0xFFDD
     TextButton(onClick={red=!red;store.preferences.edit().putBoolean("red",red).apply()}){Text(if(red)t("Day mode","Ημέρα") else t("Night mode","Νύχτα"))}
    }
    Box(Modifier.weight(1f)) {when(tab){
-    0-> Column(Modifier.fillMaxSize()){
+    0-> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())){
      Column(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-      Panel {
-       Text(site?.name?:t("Choose your observing site","Επιλέξτε τόπο παρατήρησης"),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.primary)
-       Text(site?.coordinates?:t("Save a place or use your GPS location to begin.","Αποθηκεύστε μια τοποθεσία ή χρησιμοποιήστε το GPS."),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
-       Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        OutlinedButton(onClick={tab=1}){Text(t("Locations","Τοποθεσίες"))}
-        if(site!=null)Button(onClick={if(host.online()){refreshing++}else host.toast(t("Offline. Forecasts need internet.","Εκτός σύνδεσης. Οι προγνώσεις απαιτούν διαδίκτυο."))}){Text(t("Refresh","Ανανέωση"))}
+      Surface(color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(14.dp)){
+       Row(Modifier.fillMaxWidth().padding(start=12.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically){
+        Text(site?.name?:t("Choose your observing site","Επιλέξτε τόπο παρατήρησης"),modifier=Modifier.weight(1f),maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.titleSmall,color=MaterialTheme.colorScheme.primary)
+        TextButton(onClick={tab=1}){Text(t("Location","Τοποθεσία"))}
+        if(site!=null)IconButton(onClick={if(host.online()){refreshing++}else host.toast(t("Offline. Forecasts need internet.","Εκτός σύνδεσης. Οι προγνώσεις απαιτούν διαδίκτυο."))},modifier=Modifier.semantics{contentDescription=t("Refresh forecast","Ανανέωση πρόγνωσης")}){Text("↻",style=MaterialTheme.typography.headlineSmall)}
        }
       }
      }
@@ -111,7 +143,7 @@ private val Red=darkColorScheme(primary=Color(0xFFFF8175),secondary=Color(0xFFDD
       Text(t("A clearer view of your next observing night.","Μια καλύτερη εικόνα για την επόμενη νύχτα παρατήρησης."),style=MaterialTheme.typography.headlineMedium)
       Text(t("Seeing describes atmospheric steadiness. Clear skies alone do not guarantee sharp planetary images.","Το seeing περιγράφει την ατμοσφαιρική σταθερότητα. Ο καθαρός ουρανός δεν εγγυάται ευκρινείς πλανητικές εικόνες."),color=MaterialTheme.colorScheme.onSurfaceVariant)
       Button(onClick={tab=1;adding=true}){Text(t("Add your first location","Προσθήκη πρώτης τοποθεσίας"))}
-     }}else key(site.id,site.widget,refreshing,lang){WidgetView(site,lang,red,host,Modifier.weight(1f))}
+     }}else key(site.id,site.widget,refreshing,lang){WidgetView(site,lang,red,host,Modifier.fillMaxWidth())}
     }
     1->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
      Text(t("Your observing sites","Οι τόποι παρατήρησής σας"),style=MaterialTheme.typography.headlineSmall)
@@ -135,16 +167,26 @@ private val Red=darkColorScheme(primary=Color(0xFFFF8175),secondary=Color(0xFFDD
     }
     2->Guide(lang)
     else->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+      Button(onClick={org.ibsoft.updates.StoreUpdates.open(host)},modifier=Modifier.fillMaxWidth()){Text(org.ibsoft.updates.Words.get(host,"check"))}
      Text(t("Observing settings","Ρυθμίσεις παρατήρησης"),style=MaterialTheme.typography.headlineSmall)
      Panel{Text(t("Language","Γλώσσα"),style=MaterialTheme.typography.titleLarge);Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){listOf("en" to "English","el" to "Ελληνικά").forEach{(value,label)->FilterChip(selected=lang==value,onClick={lang=value;store.preferences.edit().putString("language",value).apply()},label={Text(label)})}}}
      Panel{Row(verticalAlignment=Alignment.CenterVertically){Text(t("Night vision","Νυχτερινή όραση"),Modifier.weight(1f));Switch(red,{red=it;store.preferences.edit().putBoolean("red",it).apply()})};Text(t("The red filter also dims the connected widget. Forecast colours will change in night mode.","Το κόκκινο φίλτρο μειώνει και τη φωτεινότητα του widget. Τα χρώματα της πρόγνωσης αλλάζουν στη νυχτερινή λειτουργία."),style=MaterialTheme.typography.bodySmall)}
+     Panel{
+      Row(verticalAlignment=Alignment.CenterVertically){Text(t("Favourable-condition alerts","Ειδοποιήσεις ευνοϊκών συνθηκών"),Modifier.weight(1f));Switch(observingAlerts,{value->host.enableSeeingAlerts(value){observingAlerts=it}})}
+      Text(t("When you open or refresh the table, check for two consecutive favourable night-time samples in the next 12 hours. Uses the same cloud, seeing, jet-stream and humidity limits as the daily analysis.","Όταν ανοίγετε ή ανανεώνετε τον πίνακα, γίνεται έλεγχος για δύο διαδοχικές ευνοϊκές νυχτερινές ώρες στις επόμενες 12 ώρες. Ισχύουν τα ίδια όρια νεφών, seeing, αεροχειμάρρου και υγρασίας με την ημερήσια ανάλυση."))
+      Text(t("A popup and Android notification when a window is found, plus a reminder around 30 minutes beforehand. Reminders use the last loaded table, expire after 12 hours and may be delayed by Android. No forecasts are fetched in the background. Open Seeing regularly to refresh.","Αναδυόμενο μήνυμα και ειδοποίηση Android όταν βρεθεί διάστημα, μαζί με υπενθύμιση περίπου 30 λεπτά πριν. Οι υπενθυμίσεις χρησιμοποιούν τον τελευταίο φορτωμένο πίνακα, λήγουν μετά από 12 ώρες και μπορεί να καθυστερήσουν λόγω Android. Δεν γίνεται λήψη πρόγνωσης στο παρασκήνιο. Ανοίγετε τακτικά το Seeing για ανανέωση."),style=MaterialTheme.typography.bodySmall)
+      if(observingAlerts)Text(SeeingAlerts.status(host,lang=="el"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+      TextButton(onClick={host.observingPopup=t("Test observing alert","Δοκιμή ειδοποίησης") to t("This is a test popup, not a forecast.","Αυτό είναι δοκιμαστικό αναδυόμενο μήνυμα, όχι πρόγνωση.");if(!SeeingAlerts.test(host))host.toast(t("Notifications are disabled in Android settings.","Οι ειδοποιήσεις είναι απενεργοποιημένες στις ρυθμίσεις Android."))}){Text(t("Test popup & notification","Δοκιμή αναδυόμενου και ειδοποίησης"))}
+      TextButton(onClick={host.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,host.packageName))}){Text(t("Android notification settings","Ρυθμίσεις ειδοποιήσεων Android"))}
+     }
      Panel{Text(t("Privacy & connection","Απόρρητο & σύνδεση"),style=MaterialTheme.typography.titleLarge);Text(t("Saved locations stay on this device. Opening forecasts shares the selected location with meteoblue. Town search uses Android's geocoding service and may require internet. GPS permission is optional. No background tracking, ads SDK or analytics SDK is included.","Οι τοποθεσίες αποθηκεύονται σε αυτή τη συσκευή. Το άνοιγμα πρόγνωσης κοινοποιεί την επιλεγμένη θέση στο meteoblue. Η αναζήτηση πόλης χρησιμοποιεί την υπηρεσία γεωκωδικοποίησης Android και μπορεί να απαιτεί διαδίκτυο. Το GPS είναι προαιρετικό. Δεν περιλαμβάνεται παρακολούθηση στο παρασκήνιο ή SDK διαφημίσεων και αναλυτικών στοιχείων."));Text(t("The embedded provider may use cookies and its own privacy controls. Widget language follows its original embed configuration.","Ο ενσωματωμένος πάροχος μπορεί να χρησιμοποιεί cookies και δικούς του ελέγχους απορρήτου. Η γλώσσα του widget ακολουθεί την αρχική του ρύθμιση."),style=MaterialTheme.typography.bodySmall)}
      Panel{Text(t("Support Seeing","Υποστήριξη του Seeing"),style=MaterialTheme.typography.titleLarge);Button(onClick={host.open("https://www.paypal.com/paypalme/insbhrs/4EUR")},modifier=Modifier.fillMaxWidth()){Text(t("Buy me a coffee · €4 ↗","Κέρασέ με έναν καφέ · 4 € ↗"))}}
-     Panel{Text(t("Credits","Συντελεστές"),style=MaterialTheme.typography.titleLarge);Text("Seeing · 1.0.4\nIoannis (Yannis) A. Bouhras · IBSoft");Text(t("Forecast widget: meteoblue. Independent app; not an official meteoblue product. Interface inspired by MarsEvents.","Widget πρόγνωσης: meteoblue. Ανεξάρτητη εφαρμογή· δεν είναι επίσημο προϊόν meteoblue. Σχεδίαση βασισμένη στο MarsEvents."));TextButton(onClick={host.open("https://business.meteoblue.com/products/plug-and-play-visuals/astronomy-seeing-widget")}){Text(t("meteoblue widget information ↗","Πληροφορίες widget meteoblue ↗"))}}
+     Panel{Text(t("Credits","Συντελεστές"),style=MaterialTheme.typography.titleLarge);Text("Seeing · 1.2.0\nIoannis (Yannis) A. Bouhras · IBSoft");Text(t("Forecast widget: meteoblue. Independent app; not an official meteoblue product. Interface inspired by MarsEvents.","Widget πρόγνωσης: meteoblue. Ανεξάρτητη εφαρμογή· δεν είναι επίσημο προϊόν meteoblue. Σχεδίαση βασισμένη στο MarsEvents."));TextButton(onClick={host.open("https://business.meteoblue.com/products/plug-and-play-visuals/astronomy-seeing-widget")}){Text(t("meteoblue widget information ↗","Πληροφορίες widget meteoblue ↗"))}}
     }
    }}
    NavigationBar(containerColor=MaterialTheme.colorScheme.surface){listOf("◉" to t("Forecast","Πρόγνωση"),"⌖" to t("Locations","Τοποθεσίες"),"◎" to t("Guide","Οδηγός"),"⚙" to t("Settings","Ρυθμίσεις")).forEachIndexed{i,(icon,label)->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Text(icon)},label={Text(label,maxLines=1)})}}
   }}
+  host.observingPopup?.let{popup->AlertDialog(onDismissRequest={host.observingPopup=null},title={Text(popup.first)},text={Text(popup.second)},confirmButton={TextButton(onClick={host.observingPopup=null;tab=0}){Text(t("View forecast","Προβολή πρόγνωσης"))}},dismissButton={TextButton(onClick={host.observingPopup=null}){Text(t("Close","Κλείσιμο"))}})}
   if(adding||editor!=null)SiteDialog(host,lang,editor,onDismiss={adding=false;editor=null},onSave={s->val old=sites.find{it.id==s.id};val updated=s.copy(widget=if(old!=null&&old.lat==s.lat&&old.lon==s.lon)old.widget else "");persist(sites.filterNot{it.id==s.id}+updated,updated.id);adding=false;editor=null;host.toast(t("Location saved","Η τοποθεσία αποθηκεύτηκε"))})
   connect?.let{s->WidgetDialog(host,lang,s,onDismiss={connect=null},onSave={url->persist(sites.map{if(it.id==s.id)it.copy(widget=url) else it},s.id);connect=null;tab=0;host.toast(t("Widget saved","Το widget αποθηκεύτηκε"))})}
   deleting?.let{s->AlertDialog(onDismissRequest={deleting=null},title={Text(t("Delete location?","Διαγραφή τοποθεσίας;"))},text={Text(s.name)},confirmButton={TextButton(onClick={val remaining=sites.filterNot{it.id==s.id};persist(remaining,if(selected==s.id)remaining.firstOrNull()?.id?:"" else selected);deleting=null;host.toast(t("Location deleted","Η τοποθεσία διαγράφηκε"))}){Text(t("Delete","Διαγραφή"))}},dismissButton={TextButton(onClick={deleting=null}){Text(t("Cancel","Ακύρωση"))}})}

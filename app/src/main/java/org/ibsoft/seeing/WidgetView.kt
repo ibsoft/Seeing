@@ -1,5 +1,6 @@
 package org.ibsoft.seeing
 
+import kotlinx.coroutines.delay
 import android.annotation.SuppressLint
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -24,12 +25,32 @@ import androidx.compose.ui.viewinterop.AndroidView
 @SuppressLint("SetJavaScriptEnabled")
 @Composable internal fun WidgetView(site:Site,lang:String,red:Boolean,host:MainActivity,modifier:Modifier=Modifier){
  fun t(a:String,b:String)=if(lang=="el")b else a
+ var alertReadAt by remember{mutableLongStateOf(0L)}
+ var alertHandled by remember{mutableStateOf(false)}
+ var pageHeight by remember{mutableIntStateOf(900)}
  var loading by remember{mutableStateOf(true)}
  var failed by remember{mutableStateOf(false)}
  var web by remember{mutableStateOf<WebView?>(null)}
  var fullForecast by remember{mutableStateOf(true)}
  var offline by remember{mutableStateOf(!host.online())}
  var lastUrl by remember{mutableStateOf(site.page(lang))}
+ LaunchedEffect(web,fullForecast,failed,offline){
+  val v=web
+  while(v!=null&&!failed&&!offline){
+   if(fullForecast&&!loading){
+    v.evaluateJavascript(SeeingFocus.script,null)
+    v.evaluateJavascript("window.seeingExpected={lat:${site.lat},lon:${site.lon}};\n"+host.assets.open("daily-engine.js").bufferedReader().use{it.readText()}+"\n"+host.assets.open("daily-analysis.js").bufferedReader().use{it.readText()},null)
+   }
+   if(fullForecast&&!loading&&!alertHandled&&alertReadAt>0&&SeeingAlerts.enabled(host)){
+    val readAt=alertReadAt
+    v.evaluateJavascript("JSON.stringify(window.seeingAlertCandidate||{ready:false})"){raw->if(readAt==alertReadAt&&!failed&&!offline){alertHandled=SeeingAlerts.receive(host,raw,site,readAt);if(alertHandled)SeeingAlerts.popup(host)?.let{host.observingPopup=it}}}
+   }
+   v.evaluateJavascript("Math.ceil((document.body?.scrollHeight||900)/window.innerWidth*1000)"){raw->
+    raw.toIntOrNull()?.let{ratio->val density=host.resources.displayMetrics.density;val h=(ratio/1000f*v.width/density).toInt().coerceIn(400,60000);if(kotlin.math.abs(h-pageHeight)>4)pageHeight=h}
+   }
+   delay(1500)
+  }
+ }
  DisposableEffect(host){
   val cm=host.getSystemService(ConnectivityManager::class.java)
   val handler=Handler(Looper.getMainLooper())
@@ -59,16 +80,11 @@ import androidx.compose.ui.viewinterop.AndroidView
  BackHandler(enabled=fullForecast&&site.widget.isNotBlank()){navigate(site.widget)}
  DisposableEffect(Unit){onDispose{web?.stopLoading();web?.destroy();web=null}}
  Column(modifier.fillMaxWidth()){
-  Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.SpaceBetween){
-   TextButton(onClick={host.open("https://www.meteoblue.com/en/weather/week/index")}){Text("meteoblue ↗")}
+  if(site.widget.isNotBlank())Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.End){
    if(site.widget.isNotBlank())TextButton(onClick={navigate(if(fullForecast)site.widget else site.page(lang))}){Text(if(fullForecast)t("Compact summary","Συνοπτική προβολή") else t("Full data & explanations","Πλήρη δεδομένα & επεξηγήσεις"))}
   }
-  if(fullForecast&&!failed&&!offline)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center){
-   TextButton(onClick={web?.evaluateJavascript("document.querySelector('.astronomy-table')?.scrollIntoView({block:'start'});",null)}){Text(t("Table","Πίνακας"))}
-   TextButton(onClick={web?.evaluateJavascript("document.querySelector('#content > .col-12:has(h3)')?.scrollIntoView({block:'start'});",null)}){Text(t("Explanations","Επεξηγήσεις"))}
-  }
   if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
-  Box(Modifier.fillMaxWidth().weight(1f)){
+  Box(Modifier.fillMaxWidth().height(if(failed||offline)420.dp else pageHeight.dp)){
   AndroidView(modifier=Modifier.fillMaxSize(),factory={context->WebView(context).also{v->
    web=v
    v.settings.javaScriptEnabled=true
@@ -92,12 +108,12 @@ import androidx.compose.ui.viewinterop.AndroidView
      return true
     }
     override fun onPageStarted(view:WebView,url:String,favicon:android.graphics.Bitmap?){
-     lastUrl=url;offline=!host.online();loading=true;failed=false
+     lastUrl=url;offline=!host.online();loading=true;failed=false;pageHeight=900;alertReadAt=0;alertHandled=false;SeeingAlerts.clear(host)
      if(offline){view.stopLoading();view.visibility=View.INVISIBLE;failed=true;loading=false}
      fullForecast=ForecastLink.isInternal(url)&&!Uri.parse(url).path.orEmpty().contains("/widget/seeing")
     }
     override fun onPageFinished(view:WebView,url:String){
-     loading=false
+     loading=false;alertReadAt=System.currentTimeMillis()
      if(ForecastLink.isInternal(url)&&!Uri.parse(url).path.orEmpty().contains("/widget/seeing"))view.evaluateJavascript(SeeingFocus.script,null)
     }
     override fun onReceivedError(view:WebView,request:WebResourceRequest,error:WebResourceError){if(request.isForMainFrame){view.visibility=View.INVISIBLE;offline=!host.online();failed=true;loading=false;host.toast(t("Forecast unavailable. Check your internet connection.","Η πρόγνωση δεν είναι διαθέσιμη. Ελέγξτε τη σύνδεση."))}}
@@ -137,6 +153,12 @@ import androidx.compose.ui.viewinterop.AndroidView
    Spacer(Modifier.height(16.dp))
    Button(onClick={navigate(lastUrl)}){Text(t("Retry","Επανάληψη"))}
   }
+  }
+  Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){
+   TextButton(onClick={host.open("https://www.meteoblue.com/en/weather/week/index")}){Text("meteoblue ↗")}
+  if(fullForecast&&!failed&&!offline)TextButton(enabled=!loading,onClick={
+   web?.evaluateJavascript("window.seeingExpected={lat:${site.lat},lon:${site.lon}};window.seeingSiteName="+org.json.JSONObject.quote(site.name)+";\n"+host.assets.open("export-table.js").bufferedReader().use{it.readText()}){raw->host.exportTable(raw)}
+  }){Text(t("Export table as image","Εξαγωγή πίνακα ως εικόνα"))}
   }
  }
 }

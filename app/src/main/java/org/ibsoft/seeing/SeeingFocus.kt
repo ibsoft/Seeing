@@ -17,6 +17,8 @@ internal object SeeingFocus {
      #content > .bottom-links { display:none !important; }
      #wrapper-main, #wrapper-main > .wrapper, main.main, main.main > .grid,
      #content.astronomy-seeing-wrapper { margin-top:0 !important; padding-top:0 !important; }
+     .astronomy-table { max-height:none !important; height:auto !important; overflow-y:visible !important; }
+     .astronomy-table thead, .astronomy-table th { position:static !important; }
      #content > .col-12:has(h3) { scroll-margin-top:8px; }
    `;
    document.head.appendChild(style);

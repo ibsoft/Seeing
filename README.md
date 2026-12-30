@@ -2,7 +2,7 @@
 
 Android astronomy observing companion. Native English/Greek interface with the same colours and typography as MarsEvents.
 
-Package `org.ibsoft.seeing`, version 1.0.2 (3), Android 8+. GPS on demand, Android place search, manual coordinates, saved/editable/deletable observing sites, night mode and a bilingual guide.
+Package `org.ibsoft.seeing`, version 1.2.0 (9), Android 8+. GPS on demand, Android place search, manual coordinates, saved/editable/deletable observing sites, night mode and a bilingual guide.
 
 ## Forecast integration
 
@@ -34,6 +34,38 @@ Independent app by Ioannis (Yannis) A. Bouhras / IBSoft; not an official meteobl
 
 ## In-app full forecast (1.0.1)
 
-The widget's More / More days link and the native Full forecast button open the original meteoblue seeing page inside Seeing. Compact summary and Android Back return to the embedded forecast when a widget has been connected. Other destinations open in the external browser. Meteoblue attribution, consent dialogs and access restrictions remain intact. Version 1.0.2 adds a presentation-only focused view hiding site navigation and the AD FREE promotion, with Table and Explanations shortcuts. Forecast values are not extracted or changed.
+The widget's More / More days link and the native Full forecast button open the original meteoblue seeing page inside Seeing. Compact summary and Android Back return to the embedded forecast when a widget has been connected. Other destinations open in the external browser. Meteoblue attribution, consent dialogs and access restrictions remain intact. Version 1.0.2 adds a presentation-only focused view hiding site navigation and the AD FREE promotion, with Table and Explanations shortcuts. That earlier focused view did not extract or change forecast values. Version 1.1.0 adds local daily analysis as described below.
 
 Offline forecast caching is not implemented. On 29 December 2026 both the widget and full seeing page returned `Cache-Control: no-store, no-cache, must-revalidate`. Widget conditions prohibit automatic collection of displayed data. Viewing inside the app is not an offline copy. Sources: https://content.meteoblue.com/en/access-options/widget and https://content.meteoblue.com/en/about-us/legal/terms-conditions .
+
+## User-requested local handoff (1.0.5)
+
+Earlier version 1.0.5 added a **Use in PlanetaryAlerts** button (removed in 1.1.0). It reads only visible hourly table rows for the first three days, validates known columns, coordinates, time zone and embedded row timestamps, and stores a minimal numerical snapshot on this device. A signature-protected ContentProvider shares it only with the companion package. The original webpage remains uncached; the snapshot is distinct from an offline webpage. No background collection, account/access bypass, hidden forecast rows or invented weather values are used. Source layouts outside the verified schema are rejected. This change supersedes the older “no extraction” description above for this explicit user action only. Provider/API and redistribution rights are not implied by this private prototype.
+
+
+## myPlayStore updates — 2026-12-30
+Automatic daily update checks and a manual Settings action are integrated. See `docs/APP-UPDATES.md` for network/privacy behavior, notification permissions, API contract and rollout. Core features remain offline. Validation is recorded separately in `docs/UPDATER-VERIFICATION.md`.
+
+## Daily analysis and scrolling (1.1.0)
+
+The location bar is compact and scrolls with the forecast. The visible meteoblue table is analysed locally into calendar-day summaries in English and Greek, with ranges for cloud layers, both seeing indices, arcseconds, jet stream, humidity, temperature and turbulent layers. No additional forecast requests or snapshot sharing occur. Refresh reloads the provider page. Conclusions are planning heuristics, explicitly distinguished from meteoblue ratings, and use only remaining hours with the Sun below −12°. Fog, ground wind, Moon and target altitude are not inferred. Missing values remain unknown; inconsistent row times are excluded with a visible note. The analysis is an in-memory reading, not an archived or offline forecast.
+
+Scientific interpretation: https://content.meteoblue.com/en/private-customers/website-help/outdoor-and-sports/astronomy-seeing
+
+The provider's visible table schema is validated. A changed schema or mismatched location produces no daily analysis rather than fabricated values. Internet is still required for the forecast.
+
+## Full table PNG export
+
+Use **Export table as image** in the bottom row beside the meteoblue link. All available, visible hourly rows and columns are rendered into one PNG, preserving cell colours, displayed values and units, date headings and meteoblue attribution. Android’s document picker lets you choose where to save it without broad storage permission. Export does not unlock hidden rows, fetch additional forecast data, or upload the image. Native forecasts remain dependent on the provider page.
+
+Run the daily analysis / export browser checks with `node tests/daily-analysis.cjs` and Playwright installed. Optional `PLAYWRIGHT_MODULE` and `CHROMIUM_PATH` select a local installation. Fixtures are synthetic; live checks are recorded separately.
+
+## Favourable-condition alerts (1.2.0)
+
+Enable **Favourable-condition alerts** in Settings and permit Android notifications. A freshly loaded, validated table can produce an in-app popup and a notification for the first qualifying window within 12 hours. Two consecutive night-time samples must satisfy the daily analysis criteria. Missing values, daylight and non-consecutive samples never qualify. This describes forecast conditions, not measurements.
+
+A local inexact AlarmManager reminder is scheduled about 30 minutes before the window; Android or Xiaomi power management can delay it. It makes no network request and explicitly identifies the last loaded table. Reminders expire after 12 hours or the window ends. Location changes, disabling alerts, and a fresh page load cancel the previous pending window. New data can schedule a replacement. Notifications and popups are deduplicated per location/day. Boot and app replacement restore only unexpired reminders; force-stop prevents delivery until the app runs again.
+
+Use **Test popup & notification** to check presentation and Android notification permission; test messages are clearly labelled and do not claim favourable weather. Alerts are off by default. Existing table-export and continuous-scrolling features are unchanged.
+
+Android implementation references: https://developer.android.com/develop/background-work/services/alarms and https://developer.android.com/develop/ui/compose/notifications/notification-permission
